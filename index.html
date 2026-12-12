@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#1f6f43">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Golf Counter</title>
-<meta name="claude:search" content="A simple golf scorecard web app for 1 to 4 players over 18 holes. Enter player names, switch between players with arrows, and add or subtract strokes per hole with plus and minus buttons. Finish to see a results table with the date, ranked by fewest strokes.">
+<meta name="claude:search" content="A simple golf scorecard web app for 1 to 4 players over 18 holes. Enter player names, move hole by hole with arrows, and add or subtract each player's strokes for that hole with plus and minus buttons. Finish to see a results table with the date, ranked by fewest strokes.">
 <style>
   :root {
     --green: #1f6f43;
@@ -63,15 +63,17 @@
     display: flex; align-items: center; gap: 10px; background: var(--card);
     border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px;
   }
-  .hole-num { width: 72px; white-space: nowrap; font-weight: 600; color: var(--muted); }
-  .hole-num b { color: var(--text); font-size: 1.15rem; }
+  .hole-num { flex: 1; min-width: 0; font-weight: 600; color: var(--muted); }
+  .hole-num b { display: block; color: var(--text); font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hole-num span { font-size: .85rem; }
+  .hole { padding: 12px 10px; margin-bottom: 10px; }
   .step {
     width: 48px; height: 48px; border-radius: 10px; border: 1px solid var(--border);
     background: #eef3ef; font-size: 1.5rem; font-weight: 700; color: var(--green-dark);
   }
   .step:active { background: #d7e6dc; }
   .hole input {
-    flex: 1; min-width: 0; text-align: center; font-size: 1.4rem; font-weight: 700;
+    flex: none; width: 64px; text-align: center; font-size: 1.4rem; font-weight: 700;
     padding: 8px 4px; border: 1px solid var(--border); border-radius: 10px;
   }
   .total-row { text-align: right; font-weight: 700; margin: 12px 4px 0; font-size: 1.1rem; }
@@ -108,15 +110,14 @@
 <!-- Screen 2: scorecard -->
 <section id="score" class="screen">
   <div class="player-bar">
-    <button class="arrow" id="prev" aria-label="Jugador anterior">&#8592;</button>
+    <button class="arrow" id="prev" aria-label="Hoyo anterior">&#8592;</button>
     <div class="player-info">
-      <div class="player-name" id="player-name"></div>
-      <div class="player-meta" id="player-meta"></div>
+      <div class="player-name" id="hole-name"></div>
+      <div class="player-meta" id="hole-meta"></div>
     </div>
-    <button class="arrow" id="next" aria-label="Jugador siguiente">&#8594;</button>
+    <button class="arrow" id="next" aria-label="Hoyo siguiente">&#8594;</button>
   </div>
-  <div id="holes"></div>
-  <div class="total-row" id="total-row"></div>
+  <div id="rows"></div>
   <button class="btn" id="finish">Terminar</button>
 </section>
 
@@ -137,7 +138,7 @@
 (function () {
   var HOLES = 18;
   var KEY = 'golf-counter-state-v1';
-  var state = load() || { screen: 'setup', players: [], scores: [], current: 0, date: null };
+  var state = load() || { screen: 'setup', players: [], scores: [], hole: 0, date: null };
 
   function load() {
     try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; }
@@ -183,71 +184,62 @@
     if (!names.length) { $('setup-error').textContent = 'Cargá al menos un jugador.'; return; }
     state.players = names;
     state.scores = names.map(function () { return new Array(HOLES).fill(0); });
-    state.current = 0;
+    state.hole = 0;
     state.date = new Date().toISOString();
     show('score');
   });
 
-  // ---------- Scorecard ----------
-  var holesEl = $('holes');
-  (function buildHoles() {
-    var html = '';
-    for (var h = 0; h < HOLES; h++) {
-      html += '<div class="hole">' +
-        '<div class="hole-num">Hoyo <b>' + (h + 1) + '</b></div>' +
-        '<button class="step" data-h="' + h + '" data-d="-1" aria-label="Restar golpe hoyo ' + (h + 1) + '">&minus;</button>' +
-        '<input type="text" inputmode="numeric" pattern="[0-9]*" data-h="' + h + '" aria-label="Golpes hoyo ' + (h + 1) + '">' +
-        '<button class="step" data-h="' + h + '" data-d="1" aria-label="Sumar golpe hoyo ' + (h + 1) + '">+</button>' +
-        '</div>';
-    }
-    holesEl.innerHTML = html;
-  })();
+  // ---------- Scorecard (one hole per screen, all players) ----------
+  var rowsEl = $('rows');
 
-  function setScore(h, v) {
-    v = Math.max(0, Math.min(99, v | 0));
-    state.scores[state.current][h] = v;
-    save();
-    holesEl.querySelector('input[data-h="' + h + '"]').value = v;
-    updateTotal();
-  }
-  function updateTotal() {
-    var t = total(state.current);
-    $('total-row').textContent = 'Total: ' + t;
-    $('player-meta').textContent = 'Jugador ' + (state.current + 1) + ' de ' + state.players.length + ' · Total ' + t;
-  }
   function renderScore() {
-    var n = state.players.length;
-    $('player-name').textContent = state.players[state.current];
-    $('prev').disabled = state.current === 0;
-    $('next').disabled = state.current === n - 1;
-    var inputs = holesEl.querySelectorAll('input');
-    for (var h = 0; h < HOLES; h++) inputs[h].value = state.scores[state.current][h];
-    updateTotal();
+    var h = state.hole = Math.max(0, Math.min(HOLES - 1, state.hole | 0));
+    $('hole-name').textContent = 'Hoyo ' + (h + 1);
+    $('hole-meta').textContent = (h + 1) + ' de ' + HOLES;
+    $('prev').disabled = h === 0;
+    $('next').disabled = h === HOLES - 1;
+    rowsEl.innerHTML = state.players.map(function (p, i) {
+      return '<div class="hole">' +
+        '<div class="hole-num"><b>' + esc(p) + '</b><span id="tot' + i + '"></span></div>' +
+        '<button class="step" data-p="' + i + '" data-d="-1" aria-label="Restar golpe a ' + esc(p) + '">&minus;</button>' +
+        '<input type="text" inputmode="numeric" pattern="[0-9]*" data-p="' + i + '" value="' + state.scores[i][h] + '" aria-label="Golpes de ' + esc(p) + '">' +
+        '<button class="step" data-p="' + i + '" data-d="1" aria-label="Sumar golpe a ' + esc(p) + '">+</button>' +
+        '</div>';
+    }).join('');
+    state.players.forEach(function (p, i) { updateTotal(i); });
   }
-  holesEl.addEventListener('click', function (e) {
+  function updateTotal(i) { $('tot' + i).textContent = 'Total ' + total(i); }
+  function setScore(i, v) {
+    v = Math.max(0, Math.min(99, v | 0));
+    state.scores[i][state.hole] = v;
+    save();
+    rowsEl.querySelector('input[data-p="' + i + '"]').value = v;
+    updateTotal(i);
+  }
+  rowsEl.addEventListener('click', function (e) {
     var b = e.target.closest('button.step');
     if (!b) return;
-    var h = +b.dataset.h;
-    setScore(h, state.scores[state.current][h] + (+b.dataset.d));
+    var i = +b.dataset.p;
+    setScore(i, state.scores[i][state.hole] + (+b.dataset.d));
   });
-  holesEl.addEventListener('input', function (e) {
+  rowsEl.addEventListener('input', function (e) {
     if (e.target.tagName !== 'INPUT') return;
     var digits = e.target.value.replace(/\D/g, '');
-    var h = +e.target.dataset.h;
-    state.scores[state.current][h] = Math.min(99, parseInt(digits || '0', 10));
+    var i = +e.target.dataset.p;
+    state.scores[i][state.hole] = Math.min(99, parseInt(digits || '0', 10));
     save();
     if (e.target.value !== digits) e.target.value = digits;
-    updateTotal();
+    updateTotal(i);
   });
-  holesEl.addEventListener('focusin', function (e) { if (e.target.tagName === 'INPUT') e.target.select(); });
-  holesEl.addEventListener('focusout', function (e) {
-    if (e.target.tagName === 'INPUT') e.target.value = state.scores[state.current][+e.target.dataset.h];
+  rowsEl.addEventListener('focusin', function (e) { if (e.target.tagName === 'INPUT') e.target.select(); });
+  rowsEl.addEventListener('focusout', function (e) {
+    if (e.target.tagName === 'INPUT') e.target.value = state.scores[+e.target.dataset.p][state.hole];
   });
   $('prev').addEventListener('click', function () {
-    if (state.current > 0) { state.current--; save(); renderScore(); }
+    if (state.hole > 0) { state.hole--; save(); renderScore(); }
   });
   $('next').addEventListener('click', function () {
-    if (state.current < state.players.length - 1) { state.current++; save(); renderScore(); }
+    if (state.hole < HOLES - 1) { state.hole++; save(); renderScore(); }
   });
   $('finish').addEventListener('click', function () { show('final'); });
 
@@ -283,7 +275,7 @@
     delete b.dataset.armed;
     b.textContent = 'Nuevo partido';
     state.scores = [];
-    state.current = 0;
+    state.hole = 0;
     state.date = null;
     show('setup');
   });
