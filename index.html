@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#1f6f43">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Golf Counter</title>
+<meta name="claude:search" content="A simple golf scorecard web app for 1 to 4 players over 18 holes. Enter player names, switch between players with arrows, and add or subtract strokes per hole with plus and minus buttons. Finish to see a results table with the date, ranked by fewest strokes.">
 <style>
   :root {
     --green: #1f6f43;
@@ -272,7 +273,15 @@
   }
   $('back').addEventListener('click', function () { show('score'); });
   $('new-game').addEventListener('click', function () {
-    if (!confirm('¿Empezar un partido nuevo? Se borran los golpes actuales.')) return;
+    var b = $('new-game');
+    if (!b.dataset.armed) {
+      b.dataset.armed = '1';
+      b.textContent = 'Tocá de nuevo para confirmar';
+      setTimeout(function () { delete b.dataset.armed; b.textContent = 'Nuevo partido'; }, 4000);
+      return;
+    }
+    delete b.dataset.armed;
+    b.textContent = 'Nuevo partido';
     state.scores = [];
     state.current = 0;
     state.date = null;
