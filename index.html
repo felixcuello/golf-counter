@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6f43">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Golf Counter</title>
+<style>
+  :root {
+    --green: #1f6f43;
+    --green-dark: #164f30;
+    --bg: #f4f7f4;
+    --card: #ffffff;
+    --text: #1b1f1c;
+    --muted: #66706a;
+    --border: #d9e0db;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .screen { display: none; max-width: 480px; margin: 0 auto; padding: 16px 16px 32px; }
+  .screen.active { display: block; }
+  h1 { font-size: 1.6rem; margin: 8px 0 4px; color: var(--green-dark); }
+  p.sub { margin: 0 0 20px; color: var(--muted); }
+  label { display: block; font-weight: 600; margin: 14px 0 6px; }
+  input[type=text] {
+    width: 100%; font-size: 1.1rem; padding: 12px; border: 1px solid var(--border);
+    border-radius: 10px; background: var(--card);
+  }
+  button { font: inherit; cursor: pointer; }
+  .btn {
+    display: block; width: 100%; padding: 14px; font-size: 1.1rem; font-weight: 700;
+    border: none; border-radius: 12px; background: var(--green); color: #fff; margin-top: 24px;
+  }
+  .btn:active { background: var(--green-dark); }
+  .btn.secondary { background: transparent; color: var(--green); border: 2px solid var(--green); }
+  .error { color: #b3261e; margin-top: 10px; min-height: 1.2em; }
+
+  /* Header with player name + arrows */
+  .player-bar {
+    position: sticky; top: 0; z-index: 5; background: var(--green); color: #fff;
+    display: flex; align-items: center; justify-content: space-between;
+    margin: -16px -16px 12px; padding: 12px 8px;
+    padding-top: calc(12px + env(safe-area-inset-top));
+  }
+  .arrow {
+    width: 52px; height: 52px; border-radius: 50%; border: none;
+    background: rgba(255,255,255,.18); color: #fff; font-size: 1.6rem; line-height: 1;
+  }
+  .arrow:disabled { opacity: .25; }
+  .player-info { text-align: center; flex: 1; min-width: 0; }
+  .player-name { font-size: 1.4rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player-meta { font-size: .9rem; opacity: .85; }
+
+  .hole {
+    display: flex; align-items: center; gap: 10px; background: var(--card);
+    border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px;
+  }
+  .hole-num { width: 72px; white-space: nowrap; font-weight: 600; color: var(--muted); }
+  .hole-num b { color: var(--text); font-size: 1.15rem; }
+  .step {
+    width: 48px; height: 48px; border-radius: 10px; border: 1px solid var(--border);
+    background: #eef3ef; font-size: 1.5rem; font-weight: 700; color: var(--green-dark);
+  }
+  .step:active { background: #d7e6dc; }
+  .hole input {
+    flex: 1; min-width: 0; text-align: center; font-size: 1.4rem; font-weight: 700;
+    padding: 8px 4px; border: 1px solid var(--border); border-radius: 10px;
+  }
+  .total-row { text-align: right; font-weight: 700; margin: 12px 4px 0; font-size: 1.1rem; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; }
+  th, td { padding: 12px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { background: #eef3ef; font-size: .9rem; color: var(--muted); }
+  td.num, th.num { text-align: right; }
+  tr.winner td { font-weight: 700; }
+  .date { color: var(--muted); margin-bottom: 16px; }
+  .detail { margin-top: 24px; overflow-x: auto; }
+  .detail table { font-size: .85rem; }
+  .detail th, .detail td { padding: 6px 8px; text-align: center; white-space: nowrap; }
+  .detail td:first-child, .detail th:first-child { text-align: left; position: sticky; left: 0; background: inherit; }
+  .detail tr td:first-child { background: var(--card); }
+</style>
+</head>
+<body>
+
+<!-- Screen 1: players -->
+<section id="setup" class="screen">
+  <h1>⛳ Golf Counter</h1>
+  <p class="sub">Cargá de 1 a 4 jugadores. Los campos vacíos no juegan.</p>
+  <form id="setup-form" autocomplete="off">
+    <label for="p1">Jugador 1</label><input type="text" id="p1" maxlength="20" placeholder="Nombre">
+    <label for="p2">Jugador 2</label><input type="text" id="p2" maxlength="20" placeholder="Nombre (opcional)">
+    <label for="p3">Jugador 3</label><input type="text" id="p3" maxlength="20" placeholder="Nombre (opcional)">
+    <label for="p4">Jugador 4</label><input type="text" id="p4" maxlength="20" placeholder="Nombre (opcional)">
+    <div class="error" id="setup-error"></div>
+    <button type="submit" class="btn">Comenzar</button>
+  </form>
+</section>
+
+<!-- Screen 2: scorecard -->
+<section id="score" class="screen">
+  <div class="player-bar">
+    <button class="arrow" id="prev" aria-label="Jugador anterior">&#8592;</button>
+    <div class="player-info">
+      <div class="player-name" id="player-name"></div>
+      <div class="player-meta" id="player-meta"></div>
+    </div>
+    <button class="arrow" id="next" aria-label="Jugador siguiente">&#8594;</button>
+  </div>
+  <div id="holes"></div>
+  <div class="total-row" id="total-row"></div>
+  <button class="btn" id="finish">Terminar</button>
+</section>
+
+<!-- Screen 3: results -->
+<section id="final" class="screen">
+  <h1>Resultado</h1>
+  <div class="date" id="final-date"></div>
+  <table>
+    <thead><tr><th>#</th><th>Jugador</th><th class="num">Golpes</th></tr></thead>
+    <tbody id="final-body"></tbody>
+  </table>
+  <div class="detail" id="detail"></div>
+  <button class="btn secondary" id="back">Volver a editar</button>
+  <button class="btn" id="new-game">Nuevo partido</button>
+</section>
+
+<script>
+(function () {
+  var HOLES = 18;
+  var KEY = 'golf-counter-state-v1';
+  var state = load() || { screen: 'setup', players: [], scores: [], current: 0, date: null };
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function $(id) { return document.getElementById(id); }
+  function total(i) { return state.scores[i].reduce(function (a, b) { return a + b; }, 0); }
+  function formatDate(iso) {
+    var d = new Date(iso);
+    return d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
+      ', ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function show(name) {
+    state.screen = name;
+    save();
+    ['setup', 'score', 'final'].forEach(function (s) { $(s).classList.toggle('active', s === name); });
+    if (name === 'setup') renderSetup();
+    if (name === 'score') renderScore();
+    if (name === 'final') renderFinal();
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- Setup ----------
+  function renderSetup() {
+    for (var i = 0; i < 4; i++) $('p' + (i + 1)).value = state.players[i] || '';
+    $('setup-error').textContent = '';
+  }
+  $('setup-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var names = [];
+    for (var i = 1; i <= 4; i++) {
+      var v = $('p' + i).value.trim();
+      if (v) names.push(v);
+    }
+    if (!names.length) { $('setup-error').textContent = 'Cargá al menos un jugador.'; return; }
+    state.players = names;
+    state.scores = names.map(function () { return new Array(HOLES).fill(0); });
+    state.current = 0;
+    state.date = new Date().toISOString();
+    show('score');
+  });
+
+  // ---------- Scorecard ----------
+  var holesEl = $('holes');
+  (function buildHoles() {
+    var html = '';
+    for (var h = 0; h < HOLES; h++) {
+      html += '<div class="hole">' +
+        '<div class="hole-num">Hoyo <b>' + (h + 1) + '</b></div>' +
+        '<button class="step" data-h="' + h + '" data-d="-1" aria-label="Restar golpe hoyo ' + (h + 1) + '">&minus;</button>' +
+        '<input type="text" inputmode="numeric" pattern="[0-9]*" data-h="' + h + '" aria-label="Golpes hoyo ' + (h + 1) + '">' +
+        '<button class="step" data-h="' + h + '" data-d="1" aria-label="Sumar golpe hoyo ' + (h + 1) + '">+</button>' +
+        '</div>';
+    }
+    holesEl.innerHTML = html;
+  })();
+
+  function setScore(h, v) {
+    v = Math.max(0, Math.min(99, v | 0));
+    state.scores[state.current][h] = v;
+    save();
+    holesEl.querySelector('input[data-h="' + h + '"]').value = v;
+    updateTotal();
+  }
+  function updateTotal() {
+    var t = total(state.current);
+    $('total-row').textContent = 'Total: ' + t;
+    $('player-meta').textContent = 'Jugador ' + (state.current + 1) + ' de ' + state.players.length + ' · Total ' + t;
+  }
+  function renderScore() {
+    var n = state.players.length;
+    $('player-name').textContent = state.players[state.current];
+    $('prev').disabled = state.current === 0;
+    $('next').disabled = state.current === n - 1;
+    var inputs = holesEl.querySelectorAll('input');
+    for (var h = 0; h < HOLES; h++) inputs[h].value = state.scores[state.current][h];
+    updateTotal();
+  }
+  holesEl.addEventListener('click', function (e) {
+    var b = e.target.closest('button.step');
+    if (!b) return;
+    var h = +b.dataset.h;
+    setScore(h, state.scores[state.current][h] + (+b.dataset.d));
+  });
+  holesEl.addEventListener('input', function (e) {
+    if (e.target.tagName !== 'INPUT') return;
+    var digits = e.target.value.replace(/\D/g, '');
+    var h = +e.target.dataset.h;
+    state.scores[state.current][h] = Math.min(99, parseInt(digits || '0', 10));
+    save();
+    if (e.target.value !== digits) e.target.value = digits;
+    updateTotal();
+  });
+  holesEl.addEventListener('focusin', function (e) { if (e.target.tagName === 'INPUT') e.target.select(); });
+  holesEl.addEventListener('focusout', function (e) {
+    if (e.target.tagName === 'INPUT') e.target.value = state.scores[state.current][+e.target.dataset.h];
+  });
+  $('prev').addEventListener('click', function () {
+    if (state.current > 0) { state.current--; save(); renderScore(); }
+  });
+  $('next').addEventListener('click', function () {
+    if (state.current < state.players.length - 1) { state.current++; save(); renderScore(); }
+  });
+  $('finish').addEventListener('click', function () { show('final'); });
+
+  // ---------- Final ----------
+  function renderFinal() {
+    $('final-date').textContent = formatDate(state.date);
+    var rows = state.players.map(function (p, i) { return { name: p, total: total(i), i: i }; });
+    rows.sort(function (a, b) { return a.total - b.total; });
+    var best = rows[0].total;
+    $('final-body').innerHTML = rows.map(function (r, k) {
+      return '<tr' + (r.total === best && rows.length > 1 ? ' class="winner"' : '') + '><td>' + (k + 1) +
+        '</td><td>' + esc(r.name) + (r.total === best && rows.length > 1 ? ' 🏆' : '') +
+        '</td><td class="num">' + r.total + '</td></tr>';
+    }).join('');
+
+    var head = '<tr><th>Hoyo</th>';
+    for (var h = 1; h <= HOLES; h++) head += '<th>' + h + '</th>';
+    head += '</tr>';
+    var body = state.players.map(function (p, i) {
+      return '<tr><td>' + esc(p) + '</td>' + state.scores[i].map(function (s) { return '<td>' + s + '</td>'; }).join('') + '</tr>';
+    }).join('');
+    $('detail').innerHTML = '<table><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
+  }
+  $('back').addEventListener('click', function () { show('score'); });
+  $('new-game').addEventListener('click', function () {
+    if (!confirm('¿Empezar un partido nuevo? Se borran los golpes actuales.')) return;
+    state.scores = [];
+    state.current = 0;
+    state.date = null;
+    show('setup');
+  });
+
+  show(state.players.length ? state.screen : 'setup');
+})();
+</script>
+</body>
+</html>
