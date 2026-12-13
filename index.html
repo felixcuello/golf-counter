@@ -84,11 +84,11 @@
   td.num, th.num { text-align: right; }
   tr.winner td { font-weight: 700; }
   .date { color: var(--muted); margin-bottom: 16px; }
-  .detail { margin-top: 24px; overflow-x: auto; }
-  .detail table { font-size: .85rem; }
-  .detail th, .detail td { padding: 6px 8px; text-align: center; white-space: nowrap; }
-  .detail td:first-child, .detail th:first-child { text-align: left; position: sticky; left: 0; background: inherit; }
-  .detail tr td:first-child { background: var(--card); }
+  .detail { margin-top: 24px; }
+  .detail table { font-size: .85rem; table-layout: fixed; margin-bottom: 12px; }
+  .detail th, .detail td { padding: 6px 2px; text-align: center; }
+  .detail th:first-child, .detail td:first-child { width: 26%; text-align: left; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .detail th:last-child, .detail td:last-child { width: 13%; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -255,13 +255,19 @@
         '</td><td class="num">' + r.total + '</td></tr>';
     }).join('');
 
-    var head = '<tr><th>Hoyo</th>';
-    for (var h = 1; h <= HOLES; h++) head += '<th>' + h + '</th>';
-    head += '</tr>';
-    var body = state.players.map(function (p, i) {
-      return '<tr><td>' + esc(p) + '</td>' + state.scores[i].map(function (s) { return '<td>' + s + '</td>'; }).join('') + '</tr>';
+    var halves = [['Ida', 0], ['Vuelta', 9]];
+    $('detail').innerHTML = halves.map(function (half) {
+      var from = half[1], head = '<tr><th>' + half[0] + '</th>';
+      for (var h = from; h < from + 9; h++) head += '<th>' + (h + 1) + '</th>';
+      head += '<th>Tot</th></tr>';
+      var body = state.players.map(function (p, i) {
+        var part = state.scores[i].slice(from, from + 9);
+        var sum = part.reduce(function (a, b) { return a + b; }, 0);
+        return '<tr><td>' + esc(p) + '</td>' + part.map(function (s) { return '<td>' + s + '</td>'; }).join('') +
+          '<td>' + sum + '</td></tr>';
+      }).join('');
+      return '<table><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
     }).join('');
-    $('detail').innerHTML = '<table><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
   }
   $('back').addEventListener('click', function () { show('score'); });
   $('new-game').addEventListener('click', function () {
