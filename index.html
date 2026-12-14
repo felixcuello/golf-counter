@@ -60,21 +60,20 @@
   .player-meta { font-size: .9rem; opacity: .85; }
 
   .hole {
-    display: flex; align-items: center; gap: 10px; background: var(--card);
-    border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--card);
+    border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 12px;
   }
-  .hole-num { flex: 1; min-width: 0; font-weight: 600; color: var(--muted); }
-  .hole-num b { display: block; color: var(--text); font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hole-num span { font-size: .85rem; }
-  .hole { padding: 12px 10px; margin-bottom: 10px; }
+  .hole-num { flex: 1 1 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-weight: 600; color: var(--muted); }
+  .hole-num b { color: var(--text); font-size: 1.6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hole-num span { flex: none; font-size: 1.15rem; }
   .step {
-    width: 48px; height: 48px; border-radius: 10px; border: 1px solid var(--border);
-    background: #eef3ef; font-size: 1.5rem; font-weight: 700; color: var(--green-dark);
+    flex: 1; height: 68px; border-radius: 12px; border: 1px solid var(--border);
+    background: #eef3ef; font-size: 2.2rem; font-weight: 700; color: var(--green-dark);
   }
   .step:active { background: #d7e6dc; }
   .hole input {
-    flex: none; width: 64px; text-align: center; font-size: 1.4rem; font-weight: 700;
-    padding: 8px 4px; border: 1px solid var(--border); border-radius: 10px;
+    flex: 1; width: 0; height: 68px; text-align: center; font-size: 2.2rem; font-weight: 700;
+    padding: 0 4px; border: 1px solid var(--border); border-radius: 12px;
   }
   .total-row { text-align: right; font-weight: 700; margin: 12px 4px 0; font-size: 1.1rem; }
 
